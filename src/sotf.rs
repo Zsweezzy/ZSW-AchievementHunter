@@ -21,6 +21,8 @@ const ITEMS: &str = include_str!("data/sotf_items.json");
 const ALIASES: &[(&str, &str)] = &[
     ("human arm", "severed arm"),
     ("human leg", "severed leg"),
+    // The guide shortens the cooked meal; the item is "Steak and Bacon Bite".
+    ("bacon bite", "steak and bacon bite"),
     // The guide copies the in-game spelling, the item table has its own typos.
     ("camouflage suit", "camoflage suit"),
     ("gold armor", "golden armour"),
@@ -273,6 +275,11 @@ mod tests {
                 "{missing:?} must stay unticked"
             );
         }
+        let bacon: BTreeSet<String> = ["Steak and Bacon Bite"]
+            .into_iter()
+            .map(item_key)
+            .collect();
+        assert!(line_done("bacon bite", &bacon));
     }
 
     #[test]

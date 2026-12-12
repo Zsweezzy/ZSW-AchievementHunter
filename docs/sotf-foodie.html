@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sons Of The Forest — FOODIE tracker</title>
+<style>
+  :root{
+    --bg:#16161e; --card:#1f1f2b; --line:#2c2c3d; --text:#c8c9d6;
+    --dim:#7d7f95; --green:#9ece6a; --accent:#7aa2f7; --track:#2a2a3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.5 ui-sans-serif,system-ui,sans-serif;padding:32px 20px}
+  main{max-width:820px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 2px;color:#e6e7f0;letter-spacing:.02em}
+  h1 small{font-weight:400;color:var(--dim);font-size:14px;letter-spacing:0}
+  .sub{color:var(--dim);font-size:13px;margin:0 0 22px}
+  .meter{display:flex;align-items:baseline;gap:12px;margin:18px 0 6px}
+  .count{font-size:30px;font-weight:600;color:var(--green)}
+  .count span{font-size:16px;color:var(--dim);font-weight:400}
+  .bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--green);transition:width .25s}
+  .missing{margin:10px 0 26px;font-size:13px;color:var(--dim);min-height:1.5em}
+  .missing b{color:#e0af68;font-weight:500}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;
+          padding:14px 16px 6px;margin:14px 0}
+  section h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;
+             color:var(--dim);margin:0 0 8px;font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  label{display:flex;align-items:center;gap:9px;padding:6px 0;cursor:pointer;
+        border-bottom:1px solid transparent}
+  label:hover{border-color:var(--line)}
+  input{appearance:none;width:16px;height:16px;border:1px solid #4a4a60;border-radius:4px;
+        background:transparent;flex:none;position:relative;cursor:pointer}
+  input:checked{background:var(--green);border-color:var(--green)}
+  input:checked::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;
+        border:solid #16161e;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .name{flex:1}
+  .id{color:#4e5066;font-size:11px;font-variant-numeric:tabular-nums}
+  .done .name{color:var(--dim)}
+  .drop{border:1px dashed #3b3b50;border-radius:10px;padding:18px;text-align:center;
+        color:var(--dim);font-size:13px;margin-top:20px;transition:.15s}
+  .drop.hot{border-color:var(--accent);color:var(--accent);background:#1c2233}
+  .drop label{display:inline;border:0;padding:0;color:var(--accent);cursor:pointer}
+  .drop input{display:none}
+  .status{min-height:1.5em;margin-top:8px;font-size:12px;color:var(--dim)}
+  .status.ok{color:var(--green)} .status.err{color:#f7768e}
+  footer{color:#565870;font-size:12px;margin-top:26px;line-height:1.7}
+  button{background:transparent;border:1px solid var(--line);color:var(--dim);
+         border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+  button:hover{color:var(--text);border-color:#4a4a60}
+</style>
+</head>
+<body>
+<main>
+  <h1>FOODIE <small>— Sons Of The Forest</small></h1>
+  <p class="sub">Eat one of each of the 37 edibles the game actually requires.</p>
+
+  <div class="meter"><div class="count" id="count">0<span>/37</span></div>
+    <button id="reset" title="Forget manual ticks and reload the baked-in save state">reset</button></div>
+  <div class="bar"><i id="fill"></i></div>
+  <p class="missing" id="missing"></p>
+
+  <div id="list"></div>
+
+  <div class="drop" id="drop">
+    Drop <b>SaveData.zip</b> here, or <label>browse<input type="file" id="file" accept=".zip"></label>
+    <div class="status" id="status"></div>
+  </div>
+
+  <footer>
+    37 items read from <code>EatAllEdiblesAchievement._requiredEdibles</code> in <code>level0</code>.
+    Ticks load from <code>consumed.&lt;id&gt;</code> in <code>PlayerStateSaveData.json</code>.
+    Cooking ingredients also count as consumed, so a tick can be optimistic. Steam’s local stat cache
+    may lag the save; trust the save after a rescan.
+  </footer>
+</main>
+
+<script>
+const ITEMS = [
+  ["Food & snacks", [
+    [425,"Crunchie Wunchies"],[438,"MRE Pack"],[421,"Ramen Noodles"],[439,"Energy Drink"],
+    [441,"Energy Bar"],[437,"Meds"],[464,"Cat Food"],[569,"Brain Bite"],[570,"Steak Bite"],
+    [571,"Steak and Bacon Bite"]
+  ]],
+  ["Meat, fish & oddities", [
+    [433,"Meat"],[436,"Fish"],[466,"Oyster"],[401,"Turtle Egg"],[480,"Severed Arm"],
+    [481,"Severed Leg"]
+  ]],
+  ["Mixes", [[455,"Health Mix"],[456,"Health Mix+"],[461,"Energy Mix"],[462,"Energy Mix+"]]],
+  ["Berries", [
+    [445,"Blueberries"],[446,"Twinberries"],[447,"Salmonberries"],[448,"Snowberries"],
+    [594,"Guarana Berries"],[595,"Blackberries"]
+  ]],
+  ["Plants & mushrooms", [
+    [453,"Fireweed"],[449,"Devil's Club"],[450,"Horsetail"],[451,"Aloe Vera"],[454,"Arrowleaf"],
+    [465,"Chicory"],[452,"Yarrow"],[400,"Fly Amanita"],[398,"King Oyster"],[397,"Shiitake"],
+    [399,"Hydnum Repandum"]
+  ]]
+];
+const ALL = ITEMS.flatMap(([, rows]) => rows);
+const SAVE_DONE = [397,398,399,400,425,433,436,437,438,439,441,445,446,447,448,449,450,451,452,453,455,462,464,465,466,480,481,569,570,571];
+const KEY = "sotf-foodie-v1";
+
+let state = load();
+const boxes = new Map();
+
+function load() {
+  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (saved && typeof saved === "object") return saved;
+  return Object.fromEntries(ALL.map(([id]) => [id, SAVE_DONE.includes(id)]));
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+for (const [group, rows] of ITEMS) {
+  const section = document.createElement("section");
+  const h = document.createElement("h2");
+  h.textContent = group;
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  for (const [id, name] of rows) {
+    const label = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!state[id];
+    cb.addEventListener("change", () => {
+      state[id] = cb.checked;
+      save();
+      render();
+    });
+    const span = document.createElement("span");
+    span.className = "name";
+    span.textContent = name;
+    const code = document.createElement("span");
+    code.className = "id";
+    code.textContent = "#" + id;
+    label.append(cb, span, code);
+    label.dataset.id = id;
+    boxes.set(id, label);
+    grid.append(label);
+  }
+  section.append(h, grid);
+  document.getElementById("list").append(section);
+}
+
+function render() {
+  let done = 0;
+  const missing = [];
+  for (const [id, name] of ALL) {
+    const ok = !!state[id];
+    boxes.get(id).classList.toggle("done", ok);
+    boxes.get(id).querySelector("input").checked = ok;
+    if (ok) done++; else missing.push(name);
+  }
+  document.getElementById("count").innerHTML = done + "<span>/37</span>";
+  document.getElementById("fill").style.width = (done / 37 * 100) + "%";
+  document.getElementById("missing").innerHTML = missing.length
+    ? "<b>" + missing.length + " left:</b> " + missing.join(", ")
+    : "<b>All 37 eaten — FOODIE should pop.</b>";
+}
+render();
+
+document.getElementById("reset").addEventListener("click", () => {
+  localStorage.removeItem(KEY);
+  state = load();
+  render();
+  setStatus("Reset to the baked-in save state.", "");
+});
+
+const status = document.getElementById("status");
+function setStatus(msg, cls) { status.textContent = msg; status.className = "status " + (cls || ""); }
+
+async function readConsumed(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("not a ZIP file");
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  let entry = null;
+  for (let i = 0; i < count && p + 46 <= buf.length; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true);
+    const elen = dv.getUint16(p + 30, true);
+    const clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen));
+    if (name.endsWith("PlayerStateSaveData.json")) entry = { method, csize, lho };
+    p += 46 + nlen + elen + clen;
+  }
+  if (!entry) throw new Error("PlayerStateSaveData.json not in ZIP");
+  const nlen = dv.getUint16(entry.lho + 26, true);
+  const elen = dv.getUint16(entry.lho + 28, true);
+  const start = entry.lho + 30 + nlen + elen;
+  let data = buf.subarray(start, start + entry.csize);
+  if (entry.method === 8) {
+    if (typeof DecompressionStream !== "function") throw new Error("this browser cannot inflate ZIP entries");
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    data = new Uint8Array(await new Response(stream).arrayBuffer());
+  } else if (entry.method !== 0) {
+    throw new Error("unsupported ZIP compression " + entry.method);
+  }
+  const outer = JSON.parse(new TextDecoder().decode(data));
+  const inner = JSON.parse(outer.Data.PlayerState);
+  const ids = new Set();
+  for (const e of inner._entries || []) {
+    const n = e.Name || "";
+    if (n.startsWith("consumed.")) ids.add(Number(n.slice(9)));
+  }
+  return ids;
+}
+
+async function scan(file) {
+  setStatus("Reading " + file.name + "…", "");
+  try {
+    const ids = await readConsumed(file);
+    let gained = 0;
+    for (const [id] of ALL) {
+      if (ids.has(id) && !state[id]) { state[id] = true; gained++; }
+    }
+    save();
+    render();
+    setStatus(file.name + ": " + ids.size + " consumed ids, +" +
+      gained + " new for FOODIE.", "ok");
+  } catch (err) {
+    setStatus("Could not read save: " + err.message, "err");
+  }
+}
+
+const drop = document.getElementById("drop");
+document.getElementById("file").addEventListener("change", e => {
+  if (e.target.files[0]) scan(e.target.files[0]);
+});
+for (const type of ["dragenter", "dragover"]) {
+  drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("hot"); });
+}
+for (const type of ["dragleave", "drop"]) {
+  drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove("hot"); });
+}
+drop.addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0];
+  if (f) scan(f);
+});
+</script>
+</body>
+</html>
